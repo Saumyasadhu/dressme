@@ -28,15 +28,21 @@ const CATEGORIES = [
 
 const SHOE_ACTIVITIES = ['walking', 'office', 'running', 'hiking', 'evening'];
 
+// hours = when I'm outside on that kind of day; warmer = how many °C warmer moving makes it feel.
 const DAY_TYPES = [
-  { id: 'office',  name: 'Office',      formal: 'smart',  walk: 'little' },
-  { id: 'teach',   name: 'Teaching',    formal: 'smart',  walk: 'little' },
-  { id: 'walk',    name: 'Long walk',   formal: 'casual', walk: 'lots' },
-  { id: 'evening', name: 'Evening out', formal: 'formal', walk: 'little' },
-  { id: 'travel',  name: 'Travel day',  formal: 'casual', walk: 'some' },
-  { id: 'sport',   name: 'Sport',       formal: 'casual', walk: 'lots' },
-  { id: 'home',    name: 'At home',     formal: 'casual', walk: 'none' }
+  { id: 'office',  name: 'Work',        formal: 'smart',  walk: 'little', hours: [[7, 9], [17, 19]], warmer: 0 },
+  { id: 'walk',    name: 'Long walk',   formal: 'casual', walk: 'lots',   hours: [[10, 16]], warmer: 3 },
+  { id: 'evening', name: 'Evening out', formal: 'formal', walk: 'little', hours: [[17, 23]], warmer: 0 },
+  { id: 'travel',  name: 'Travel day',  formal: 'casual', walk: 'some',   hours: [[7, 21]], warmer: 0 },
+  { id: 'sport',   name: 'Sport',       formal: 'casual', walk: 'lots',   hours: [[10, 16]], warmer: 10 },
+  { id: 'home',    name: 'At home',     formal: 'casual', walk: 'none',   hours: [[7, 21]], warmer: 0 }
 ];
+
+// Days I set to "Teaching" before it was merged into Work.
+function dayTypeById(id) {
+  if (id === 'teach') id = 'office';
+  return DAY_TYPES.find(d => d.id === id) || DAY_TYPES[0];
+}
 
 // ---------- Brands and product lines ----------
 // A line pre-fills category, shape and ratings. I can always change them after.

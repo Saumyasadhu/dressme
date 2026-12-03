@@ -7,7 +7,7 @@ const HOLIDAY_TYPES = [
   { id: 'beach',      name: 'Beach',       day: 'walk',    extras: ['Swimwear', 'Sandals', 'Sun hat', 'Sunglasses'] },
   { id: 'ski',        name: 'Ski',         day: 'sport',   extras: ['Ski jacket and trousers', 'Thermal base layers', 'Ski socks', 'Goggles'] },
   { id: 'hiking',     name: 'Hiking',      day: 'walk',    extras: ['Hiking socks', 'Rain shell', 'Water bottle'] },
-  { id: 'family',     name: 'Family visit',day: 'home',    extras: ['Something smart for a family dinner'] },
+  { id: 'family',     name: 'Family visit',day: 'walk',    extras: ['Something smart for a family dinner'] },
   { id: 'conference', name: 'Conference',  day: 'office',  extras: ['Smart outfit for the talk', 'Comfortable shoes for standing'] }
 ];
 

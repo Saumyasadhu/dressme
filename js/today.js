@@ -9,7 +9,7 @@ function planFor(date) {
   const trip = S.trips.find(t => date >= t.start && date <= t.end);
   return {
     placeId: p.placeId || (trip && trip.placeId) || (S.me.followMe && S.here && date <= today(1) ? 'here' : (homePlace() || {}).id),
-    dayType: p.dayType || (trip ? (HOLIDAY_TYPES.find(h => h.id === trip.type) || {}).day : null) || 'office',
+    dayType: dayTypeById(p.dayType || (trip ? (HOLIDAY_TYPES.find(h => h.id === trip.type) || {}).day : null) || 'office').id,
     manual: p.manual || null
   };
 }
@@ -119,11 +119,18 @@ function generalCard(rows, withCloset) {
   const layers = rows.filter(r => !ACC_SLOTS.includes(r.slot)).sort((a, b) => LAYER_ORDER.indexOf(a.slot) - LAYER_ORDER.indexOf(b.slot));
   const accs = rows.filter(r => ACC_SLOTS.includes(r.slot));
   const nums = numberLayers(layers.map(r => r.slot));
-  return `<div class="card general"><h3>What to wear</h3>
+  return `<div class="card general"><h3>What to wear</h3>${dressedFor(rows)}
     ${layers.map(r => `<div class="layer">${num(nums[r.slot])}${clothIcon(r.slot === 'bottom' ? 'trousers' : r.slot === 'legs' ? 'leggings' : r.slot === 'outer' ? 'coat' : r.slot === 'mid' ? 'jumper' : r.slot, '')}
       <div class="ltext"><small>${LAYER_NAME[r.slot] || ''}</small><b>${esc(r.text)}</b>${mark(r)}</div></div>`).join('')}
+    ${rows.note ? `<p class="fine">${esc(rows.note)}</p>` : ''}
     ${accs.length ? `<div class="accline"><small>Accessories</small><div class="accitems">${accs.map(r => `<span>${esc(r.text)}${withCloset && r.status !== 'have' ? ' <span class="tag tag-miss">Missing</span>' : ''}</span>`).join('')}</div></div>` : ''}
   </div>`;
+}
+
+// One line saying which hours the outfit is for, and if moving warms me up.
+function dressedFor(x) {
+  if (!x.window) return '';
+  return `<p class="fine">For ${esc(windowLabel(x.window))}: feels ${round(x.feels[0])}° to ${round(x.feels[1])}°${x.warmer ? ', and moving keeps you about ' + x.warmer + '° warmer' : ''}.</p>`;
 }
 
 function num(n) { return `<span class="num">${n || ''}</span>`; }
@@ -145,7 +152,7 @@ function layersCard(r) {
   const caption = need < 0.5 ? 'Warm day: light layers are plenty.'
     : have >= need ? 'Warm enough: your layers give ' + round(have) + ' of the ' + round(need) + ' warmth points this weather needs.'
     : 'A little short: ' + round(have) + ' of ' + round(need) + ' warmth points. Add a warmer layer if you can.';
-  return `<div class="card"><h3>Your layers</h3>
+  return `<div class="card"><h3>Your layers</h3>${dressedFor(r)}
     ${all.map(x => `<a class="layer" href="#item/${esc(x.item.id)}">${num(nums[x.slot])}${itemPic(x.item)}
       <div class="ltext"><small>${LAYER_NAME[x.slot] || ''}${x.why ? ' · ' + esc(x.why) : ''}</small><b>${esc(x.item.name || 'Unnamed')}</b></div>${fitDot(x.item)}</a>`).join('') || '<p class="muted">Nothing picked.</p>'}
     ${parts.length ? `<div class="wbar">${bar}</div><p class="fine">${esc(caption)}</p>` : ''}
@@ -174,6 +181,7 @@ function offOnCard(r, w) {
 }
 
 function accessoriesCard(r, w) {
+  if (!r.outside.length && !r.needs.rain && r.tips.some(t => /pop out/.test(t))) return '';   // at home
   const n = r.needs;
   const rows = [];
   const owned = r.outside.filter(x => ACC_SLOTS.includes(x.slot));

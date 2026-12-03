@@ -48,11 +48,11 @@ const WEATHER_WORDS = {
 function daySummary(forecast, date) {
   if (!forecast || !forecast.hourly) return null;
   const H = forecast.hourly;
-  const hours = [];
+  let hours = [];
   H.time.forEach((t, i) => {
     if (t.slice(0, 10) !== date) return;
     const h = +t.slice(11, 13);
-    if (h < 7 || h > 21) return;
+    if (h < 6 || h > 23) return;
     hours.push({
       h, temp: H.temperature_2m[i], feels: H.apparent_temperature[i],
       pp: H.precipitation_probability[i] ?? 0, rain: H.precipitation[i] ?? 0,
@@ -61,6 +61,8 @@ function daySummary(forecast, date) {
     });
   });
   if (!hours.length) return null;
+  const all = hours;
+  hours = hours.filter(x => x.h >= 7 && x.h <= 21);   // the day's overview uses 07:00 to 21:00
   const max = k => Math.max(...hours.map(x => x[k]));
   const min = k => Math.min(...hours.map(x => x[k]));
   const sum = k => hours.reduce((s, x) => s + x[k], 0);
@@ -69,7 +71,7 @@ function daySummary(forecast, date) {
   const codes = (mid.length ? mid : hours).map(x => x.code);
   const code = codes.sort((a, b) => codes.filter(c => c === b).length - codes.filter(c => c === a).length)[0];
   return {
-    date, hours, code, words: WEATHER_WORDS[code] || '',
+    date, hours, all, code, words: WEATHER_WORDS[code] || '',
     tempMin: min('temp'), tempMax: max('temp'),
     feelsMin: min('feels'), feelsMax: max('feels'),
     windMax: max('wind'), gustMax: max('gust'),
@@ -127,4 +129,25 @@ async function updateHere() {
   } catch (e) {
     return false;
   }
+}
+
+// The same day, but only the hours I'm out for this activity (e.g. Work = 07-09 and 17-19).
+function forActivity(w, dayTypeId) {
+  const day = dayTypeById(dayTypeId);
+  const src = w.all || w.hours;
+  const inWindow = x => day.hours.some(([a, b]) => x.h >= a && x.h <= b);
+  let hours = src.filter(inWindow);
+  if (!hours.length) hours = w.hours;
+  const max = k => Math.max(...hours.map(x => x[k]));
+  const min = k => Math.min(...hours.map(x => x[k]));
+  const sum = k => hours.reduce((t, x) => t + x[k], 0);
+  return Object.assign({}, w, {
+    hours, window: day.hours, warmer: day.warmer,
+    tempMin: min('temp'), tempMax: max('temp'), feelsMin: min('feels'), feelsMax: max('feels'),
+    windMax: max('wind'), gustMax: max('gust'), rainMm: sum('rain'), rainProb: max('pp'), snowCm: sum('snow')
+  });
+}
+
+function windowLabel(win) {
+  return win.map(([a, b]) => String(a).padStart(2, '0') + ':00 to ' + String(b).padStart(2, '0') + ':00').join(' and ');
 }

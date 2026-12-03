@@ -14,9 +14,10 @@ function itemsIn(slot) { return S.items.filter(i => slotOf(i) === slot && !i.awa
 function daysBetween(a, b) { return Math.round((new Date(a) - new Date(b)) / 86400000); }
 
 // What the weather asks of me, worked out once per day.
-function needsFor(w, place) {
+// warmer = how much warmer moving makes it feel (sport, long walks).
+function needsFor(w, place, warmer = 0) {
   const thr = (place && place.wind) || 25;
-  const effT = w.feelsMin - COLD_SHIFT[S.me.cold || 'normal'];
+  const effT = w.feelsMin - COLD_SHIFT[S.me.cold || 'normal'] + warmer;
   return {
     effT,
     warmthNeed: clamp((22 - effT) / 2.5, 0, 14),   // total warmth points for all my layers outside
@@ -43,6 +44,8 @@ function baseScore(item, ctx) {
     if (recent >= (item.qty || 1)) s -= 4;
   }
   if (ctx.day.walk === 'lots') s += ((item.comfort || 3) - 3);
+  // Sport: breathable layers win, heavy ones lose.
+  if (ctx.day.id === 'sport' && ['base', 'mid', 'outer'].includes(slotOf(item))) s += ((item.breath || 3) - 3) * 1.5;
   return s;
 }
 
@@ -60,11 +63,12 @@ const GAP_TIPS = {
   rainShoes: 'Leather or synthetic shoes cope better than suede, canvas or mesh.'
 };
 
-function dressFor(w, place, dayTypeId, date, uses) {
-  const day = DAY_TYPES.find(d => d.id === dayTypeId) || DAY_TYPES[0];
-  const n = needsFor(w, place);
+function dressFor(fullDay, place, dayTypeId, date, uses) {
+  const day = dayTypeById(dayTypeId);
+  const w = forActivity(fullDay, day.id);           // only the hours I'm out for this activity
+  const n = needsFor(w, place, day.warmer);
   const ctx = { day, date, uses: uses || {} };
-  const out = { inside: [], outside: [], tips: [], gaps: [], needs: n };
+  const out = { inside: [], outside: [], tips: [], gaps: [], needs: n, window: w.window, warmer: day.warmer, feels: [w.feelsMin, w.feelsMax] };
   const add = (where, slot, item, why) => {
     if (!item) return;
     out[where].push({ slot, item, why });
@@ -101,6 +105,12 @@ function dressFor(w, place, dayTypeId, date, uses) {
     const legs = pickBest(itemsIn('legs'), i => baseScore(i, ctx) + (i.warmth || 2));
     if (legs) add('inside', 'legs', legs, n.effT < -2 ? 'Thermals under your trousers' : 'Tights under the skirt or dress');
     else if (n.effT < -5) gap('legs', 'thermal leggings', 'Very cold and no thermal leggings', 'Wear your thickest trousers and long socks.');
+  }
+
+  // At home: indoor clothes only.
+  if (day.id === 'home') {
+    out.tips.push('If you pop out: your coat, shoes' + (n.effT < 7 ? ' and a scarf' : '') + (n.rain ? ', plus an umbrella' : '') + '.');
+    return out;
   }
 
   // ---- Outside layers ----
@@ -179,35 +189,71 @@ function recordGaps(result, date) {
 }
 
 // ---------- General outfit (no closet needed) ----------
-// The ideal outfit described as types of clothing, then checked against my closet:
-// 'have' = I own something that fits, 'notquite' = I own something but it falls short, 'missing'.
-function generalOutfit(w, place, dayTypeId, closet) {
-  const n = needsFor(w, place);
+// The ideal outfit described as types of clothing, for the hours and activity of the day,
+// then checked against my closet: 'have', 'notquite' (I own something but it falls short) or 'missing'.
+function generalOutfit(fullDay, place, dayTypeId, closet) {
+  const day = dayTypeById(dayTypeId);
+  const w = forActivity(fullDay, day.id);
+  const n = needsFor(w, place, day.warmer);
   const T = n.effT;
-  const day = DAY_TYPES.find(d => d.id === dayTypeId) || DAY_TYPES[0];
-  const smart = day.formal !== 'casual';
   const rows = [];
   const add = (slot, text) => rows.push({ slot, text });
+  const coat = () => T < -5 ? 'Knee-length down coat' : T < 2 ? 'Warm down or padded coat' : T < 8 ? 'Wool coat or padded jacket' : T < 14 ? 'Light jacket' : 'Light rain jacket';
+  const proof = () => {
+    const x = [];
+    if (n.wind === 2 && T < 15) x.push('windproof'); else if (n.wind === 1 && T < 15) x.push('wind-resistant');
+    if (n.rain === 2) x.push('waterproof'); else if (n.rain === 1) x.push('water-repellent');
+    if (n.rain || n.snow) x.push('with a hood');
+    return x.length ? ', ' + x.join(', ') : '';
+  };
+  const needsOuter = T < 18 || n.rain || n.wind;
 
-  add('base', T < 0 ? 'Thermal long-sleeve (merino or HEATTECH-type)' : T < 10 ? 'Long-sleeve top' : T < 18 ? (smart ? 'Shirt or light top' : 'T-shirt or light top') : 'Breathable tee in cotton or linen');
-  if (T < 14) add('mid', T < 0 ? 'Merino or wool jumper' : T < 8 ? 'Thin knit jumper or cardigan' : 'Light cardigan or sweatshirt');
-  if (day.id === 'evening') add('bottom', 'Smart trousers, or a dress with tights');
-  else add('bottom', T < 5 ? (smart ? 'Warm smart trousers' : 'Warm trousers or jeans') : (smart ? 'Smart trousers or a skirt' : 'Trousers, jeans or a skirt'));
-  if (T < -2) add('legs', 'Thermal leggings under your trousers');
-
-  if (T < 18 || n.rain || n.wind) {
-    let coat = T < -5 ? 'Knee-length down coat' : T < 2 ? 'Warm down or padded coat' : T < 8 ? 'Wool coat or padded jacket' : T < 14 ? 'Light jacket' : 'Light rain jacket';
-    const extra = [];
-    if (n.wind === 2 && T < 15) extra.push('windproof'); else if (n.wind === 1 && T < 15) extra.push('wind-resistant');
-    if (n.rain === 2) extra.push('waterproof'); else if (n.rain === 1) extra.push('water-repellent');
-    if (n.rain || n.snow) extra.push('with a hood');
-    add('outer', coat + (extra.length ? ', ' + extra.join(', ') : ''));
+  if (day.id === 'sport') {
+    add('base', T < 15 ? 'Breathable long-sleeve sports top' : 'Breathable sports tee');
+    if (T < 0) add('mid', 'Thin sports fleece or second top');
+    add('bottom', T < 12 ? 'Running tights' : 'Shorts or light running trousers');
+    if (T < 10 || n.rain || n.wind) add('outer', 'Light wind and rain shell' + (n.rain === 2 ? ', waterproof' : ''));
+    add('shoes', n.snow ? 'Running shoes with grippy soles' : 'Running or sports shoes');
+    if (T < 5) add('hat', 'Thin sports hat or headband');
+    if (T < 5) add('gloves', 'Thin gloves');
+    if (T < 0) add('scarf', 'Neck gaiter');
+  } else if (day.id === 'home') {
+    add('base', T < 0 ? 'Warm long-sleeve top' : 'Comfortable top');
+    if (T < 10) add('mid', 'Something cosy: cardigan or soft jumper');
+    add('bottom', 'Comfortable trousers or joggers');
+  } else if (day.id === 'office') {
+    add('base', T < 0 ? 'Thin thermal under a shirt or blouse' : T < 18 ? 'Shirt or blouse' : 'Light shirt or smart top');
+    if (T < 14) add('mid', T < 5 ? 'Fine-knit wool jumper or cardigan' : 'Fine-knit cardigan or light jumper');
+    add('bottom', T < 5 ? 'Warm smart trousers, or a skirt with thick tights' : 'Smart trousers or a skirt');
+    if (T < -2) add('legs', 'Thermal leggings under your trousers');
+    if (needsOuter) add('outer', (T < 8 && T >= -2 ? 'Smart wool coat' : coat()) + proof());
+    add('shoes', n.snow ? 'Smart waterproof boots with grip' : n.rain ? 'Smart waterproof boots or shoes' : T < 5 ? 'Smart ankle boots' : 'Smart, comfortable shoes');
+  } else if (day.id === 'evening') {
+    add('base', T < 0 ? 'Thin thermal under a nice top' : 'Nice top or blouse');
+    if (T < 10) add('mid', 'Elegant knit or a blazer');
+    add('bottom', T < 8 ? 'Dress with warm opaque tights, or smart trousers' : 'Dress, skirt or smart trousers');
+    if (needsOuter) add('outer', (T >= -2 && T < 10 ? 'Smart wool coat' : coat()) + proof());
+    add('shoes', n.snow || n.rain ? 'Smart boots that cope with wet' : T < 5 ? 'Smart boots' : 'Smart shoes');
+  } else if (day.id === 'walk') {
+    add('base', T < 0 ? 'Thermal long-sleeve (merino or HEATTECH-type)' : T < 15 ? 'Breathable long-sleeve top' : 'Breathable tee');
+    if (T < 14) add('mid', 'A layer you can open: zip fleece or cardigan');
+    add('bottom', T < 5 ? 'Warm trousers or jeans' : 'Comfortable trousers or jeans');
+    if (T < -2) add('legs', 'Thermal leggings under your trousers');
+    if (needsOuter) add('outer', coat() + proof());
+    add('shoes', n.snow ? 'Waterproof walking boots with good grip' : n.rain ? 'Waterproof walking shoes' : 'Comfortable walking shoes');
+  } else {   // travel
+    add('base', T < 0 ? 'Thermal long-sleeve' : 'Comfortable top');
+    if (T < 16) add('mid', 'Cardigan or zip layer, easy to take off on trains and planes');
+    add('bottom', 'Comfortable trousers with some stretch');
+    if (T < -2) add('legs', 'Thermal leggings under your trousers');
+    if (needsOuter) add('outer', (T < 8 ? coat() + ', wear it rather than pack it' : 'Packable jacket') + proof());
+    add('shoes', n.snow || n.rain ? 'Comfortable waterproof boots' : 'Comfortable shoes that slip on and off');
   }
-  add('shoes', n.snow ? 'Insulated, snow-proof boots with good grip' : n.rain ? 'Waterproof shoes or boots'
-    : T < 0 ? 'Warm boots' : day.id === 'evening' ? 'Smart shoes' : day.walk === 'lots' ? 'Comfortable walking shoes' : (smart ? 'Smart, comfortable shoes' : 'Comfortable shoes'));
-  if (T < 7 || (n.wind && T < 12)) add('scarf', 'Scarf');
-  if (T < 3) add('hat', 'Warm hat');
-  if (T < 2) add('gloves', 'Gloves');
+  if (day.id !== 'sport' && day.id !== 'home') {
+    if (T < 7 || (n.wind && T < 12)) add('scarf', 'Scarf');
+    if (T < 3) add('hat', 'Warm hat');
+    if (T < 2) add('gloves', 'Gloves');
+  }
 
   // Compare with what the closet picked and the gaps it found.
   const picked = closet ? closet.inside.concat(closet.outside) : [];
@@ -217,5 +263,9 @@ function generalOutfit(w, place, dayTypeId, closet) {
     r.item = hit ? hit.item : null;
     r.status = !hit ? 'missing' : gapSlots.includes(r.slot) ? 'notquite' : 'have';
   }
+  rows.window = w.window;
+  rows.warmer = day.warmer;
+  rows.feels = [w.feelsMin, w.feelsMax];
+  if (day.id === 'home') rows.note = 'If you pop out: your coat, shoes' + (n.effT < 7 ? ' and a scarf' : '') + '.';
   return rows;
 }
