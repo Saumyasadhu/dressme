@@ -1,0 +1,52 @@
+// sw.js
+// The service worker is what lets DressMe open without internet.
+// It keeps a copy of the app's own files, and of the label reader once it has been downloaded.
+// When I change the app, I bump VERSION so phones fetch the new files.
+
+const VERSION = 'dressme-v1';
+const APP_FILES = [
+  './', './index.html', './manifest.webmanifest', './css/app.css',
+  './js/data.js', './js/store.js', './js/colour.js', './js/fabric.js', './js/weather.js',
+  './js/outfit.js', './js/packing.js', './js/ui.js', './js/today.js', './js/planner.js',
+  './js/closet.js', './js/shop.js', './js/settings.js', './js/app.js',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(APP_FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== 'dressme-ocr').map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET') return;
+
+  // Weather and place search: always live. The app saves forecasts itself.
+  if (url.hostname.endsWith('open-meteo.com')) return;
+
+  // Label reader files from the CDN: keep a copy after the first download.
+  if (url.hostname === 'cdn.jsdelivr.net' || url.hostname.endsWith('tessdata.projectnaptha.com')) {
+    e.respondWith(caches.open('dressme-ocr').then(async c => {
+      const hit = await c.match(e.request);
+      if (hit) return hit;
+      const res = await fetch(e.request);
+      if (res.ok) c.put(e.request, res.clone());
+      return res;
+    }));
+    return;
+  }
+
+  // My own files: answer from the saved copy straight away, refresh it in the background.
+  if (url.origin === self.location.origin) {
+    e.respondWith(caches.open(VERSION).then(async c => {
+      const hit = await c.match(e.request, { ignoreSearch: true });
+      const fresh = fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; }).catch(() => hit);
+      return hit || fresh;
+    }));
+  }
+});
