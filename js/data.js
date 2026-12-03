@@ -84,7 +84,9 @@ const FIBRES = [
   { id: 'lyocell',   warmth: 1, breath: 5, wind: 0, rain: 0, words: ['lyocell', 'tencel'] },
   { id: 'elastane',  warmth: 1, breath: 2, wind: 0, rain: 0, words: ['elastane', 'elasthan', 'élasthanne', 'elastan', 'elastano', 'spandex', 'lycra'] },
   { id: 'polypropylene', warmth: 2, breath: 3, wind: 0, rain: 0, words: ['polypropylene', 'polypropylen', 'polipropileno'] },
-  { id: 'leather',   warmth: 3, breath: 2, wind: 2, rain: 1, words: ['leather', 'leder', 'cuir', 'piel', 'pelle'] }
+  { id: 'leather',   warmth: 3, breath: 2, wind: 2, rain: 1, words: ['leather', 'leder', 'cuir', 'piel', 'pelle'] },
+  { id: 'fleece',    warmth: 4, breath: 3, wind: 0, rain: 0, words: ['fleece'] },
+  { id: 'denim',     warmth: 2, breath: 3, wind: 1, rain: 0, words: ['denim'] }
 ];
 
 // ---------- Colour names ----------

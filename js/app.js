@@ -4,7 +4,7 @@
 
 function route() {
   const [screen, arg] = location.hash.replace('#', '').split('/');
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + ({ trip: 'planner', item: 'closet', edit: 'closet', add: 'closet', hunt: 'shop' }[screen] || screen || 'today')));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + ({ trip: 'planner', item: 'closet', edit: 'closet', add: 'closet', quick: 'closet', hunt: 'shop' }[screen] || screen || 'today')));
   window.scrollTo(0, 0);
   switch (screen) {
     case 'planner': return renderPlanner();
@@ -13,6 +13,7 @@ function route() {
     case 'item': return renderItem(arg);
     case 'add': return renderAdd();
     case 'edit': return renderEdit(arg || 'new');
+    case 'quick': return renderQuick(arg === 'new' ? (draft = null, 'draft') : arg || 'draft');
     case 'shop': return renderShop();
     case 'hunt': return renderHunt(arg);
     case 'settings': return renderSettings();
@@ -24,7 +25,7 @@ function route() {
 document.addEventListener('click', e => {
   const goBtn = e.target.closest('[data-go]');
   if (goBtn) { e.preventDefault(); go(goBtn.dataset.go); return; }
-  if (onTodayClick(e) || onPlannerClick(e) || onShopClick(e) || onSettingsClick(e)) return;
+  if (onQuickClick(e) || onTodayClick(e) || onPlannerClick(e) || onShopClick(e) || onSettingsClick(e)) return;
   const t = e.target.closest('[data-filter],[data-dup],[data-variant],[data-del],#estimate,#itemPhoto,[data-clearmanual]');
   if (!t) return;
   if (t.dataset.filter) { closetFilter = t.dataset.filter; renderCloset(); }
@@ -55,6 +56,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', async e => {
   if (onTodayChange(e) || onPlannerChange(e) || onSettingsChange(e)) return;
   if (await onEditChangeFile(e)) return;
+  if (onQuickInput(e)) return;
   if (onEditInput(e)) return;
   const el = e.target;
   if (el.id === 'labelFile' && el.files[0]) scanLabel(el.files[0]);
@@ -72,7 +74,7 @@ document.addEventListener('input', e => {
   }
   if (e.target.type === 'range') {
     if (e.target.dataset.wind) onSettingsChange(e);
-    else onEditInput(e);
+    else if (!onQuickInput(e)) onEditInput(e);
   }
 });
 
@@ -80,11 +82,15 @@ document.addEventListener('submit', e => {
   if (onManualSubmit(e) || onTripSubmit(e) || onShopSubmit(e) || onPlaceSearch(e)) return;
   const f = e.target;
   if (f.id === 'itemForm') { e.preventDefault(); saveDraft(f); }
+  if (f.id === 'quickAdd') { e.preventDefault(); draft.todo = false; finishQuick(); }
   if (f.id === 'quickForm') { e.preventDefault(); startDraft(quickType(new FormData(f).get('q'))); }
   if (f.id === 'linkForm') {
     e.preventDefault();
-    const url = new FormData(f).get('url');
-    startDraft(Object.assign({ link: url }, nameFromLink(url)));
+    const text = new FormData(f).get('urls');
+    const links = text.match(/https?:\/\/\S+/g) || [];
+    if (!links.length) { toast('No link found. It should start with https://'); return; }
+    if (links.length === 1) startDraft(Object.assign({ link: links[0] }, nameFromLink(links[0])));
+    else { toast(addLinks(text) + ' items saved to finish later'); go('#closet'); }
   }
 });
 
@@ -118,6 +124,7 @@ document.addEventListener('click', async e => {
 
 async function start() {
   await loadState();
+  applyTheme();
   window.addEventListener('hashchange', route);
   if (!handleShare()) route();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

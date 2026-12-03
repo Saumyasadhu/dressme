@@ -8,7 +8,7 @@ function planFor(date) {
   // A trip covering this date sets the place automatically.
   const trip = S.trips.find(t => date >= t.start && date <= t.end);
   return {
-    placeId: p.placeId || (trip && trip.placeId) || (homePlace() || {}).id,
+    placeId: p.placeId || (trip && trip.placeId) || (S.me.followMe && S.here && date <= today(1) ? 'here' : (homePlace() || {}).id),
     dayType: p.dayType || (trip ? (HOLIDAY_TYPES.find(h => h.id === trip.type) || {}).day : null) || 'office',
     manual: p.manual || null
   };
@@ -40,7 +40,9 @@ async function renderToday() {
   setTitle('Today');
   const plan = planFor(todayDate);
   const place = placeById(plan.placeId);
-  const placeOpts = S.places.map(p => [p.id, p.name]);
+  // Follow me: check where I am (quietly, at most every 30 minutes) and redraw if I moved.
+  if (S.me.followMe) updateHere().then(moved => { if (moved && location.hash.startsWith('#today')) renderToday(); });
+  const placeOpts = (S.me.followMe && S.here ? [['here', 'Where I am: ' + S.here.name]] : []).concat(S.places.map(p => [p.id, p.name]));
   main().innerHTML = `
     <div class="chips" role="group" aria-label="Day">
       <button class="chip ${todayDate === today() ? 'on' : ''}" data-day="${today()}">Today</button>
@@ -73,13 +75,14 @@ async function renderDayOutput(date, place, plan) {
       ${manualForm(date)}</div>`;
     return;
   }
-  if (!S.items.length) {
-    box.innerHTML = weatherCard(w, place) + `<div class="card empty"><h3>Your closet is empty</h3><p>Add a few clothes and I'll dress you for this weather.</p><button class="btn pri" data-go="#add">Add clothes</button></div>`;
+  if (!S.items.filter(i => !i.todo).length) {
+    box.innerHTML = weatherCard(w, place) + generalCard(generalOutfit(w, place, plan.dayType, null), false)
+      + `<div class="card empty"><h3>Add your own clothes</h3><p>Then I'll pick the actual pieces from your closet.</p><button class="btn pri" data-go="#add">Add clothes</button></div>`;
     return;
   }
   const r = dressFor(w, place, plan.dayType, date, {});
   if (date === today()) recordGaps(r, date);
-  box.innerHTML = weatherCard(w, place) + outfitCards(r, date);
+  box.innerHTML = weatherCard(w, place) + generalCard(generalOutfit(w, place, plan.dayType, r), true) + outfitCards(r, date);
 }
 
 function weatherCard(w, place) {
@@ -96,6 +99,17 @@ function weatherCard(w, place) {
   </div>`;
 }
 
+// The general outfit: types of clothing, marked against my closet when I have one.
+function generalCard(rows, withCloset) {
+  const mark = r => !withCloset ? '' : r.status === 'have' ? `<span class="tag tag-have">You have: ${esc(r.item.name)}</span>`
+    : r.status === 'notquite' ? `<span class="tag tag-not">Not quite: ${esc(r.item.name)}</span>`
+    : `<span class="tag tag-miss">Missing</span>`;
+  const where = { outer: 'Outside', shoes: 'Outside', scarf: 'Outside', hat: 'Outside', gloves: 'Outside' };
+  return `<div class="card general"><h3>What to wear</h3>
+    ${rows.map(r => `<div class="grow-row"><small>${where[r.slot] || 'Inside'}</small><b>${esc(r.text)}</b>${mark(r)}</div>`).join('')}
+  </div>`;
+}
+
 function outfitList(list) {
   if (!list.length) return '<p class="muted">Nothing needed.</p>';
   return list.map(x => `<a class="pick" href="#item/${esc(x.item.id)}">${thumb(x.item)}<span><b>${esc(x.item.name || 'Unnamed')}</b><small>${esc(x.why || (CATEGORIES.find(c => c.id === x.item.cat) || {}).name)}</small></span>${fitDot(x.item)}</a>`).join('');
@@ -106,8 +120,8 @@ function outfitCards(r, date) {
     <button class="btn small" data-hunt="${esc(g.need)}">Shop for ${esc(g.need)}</button></div>`).join('');
   return `
     ${gaps ? `<div class="card gaps"><h3>Make the best of it</h3>${gaps}</div>` : ''}
-    <div class="card"><h3>Outside</h3>${outfitList(r.outside)}</div>
-    <div class="card"><h3>Inside</h3>${outfitList(r.inside)}</div>
+    <div class="card"><h3>From your closet: outside</h3>${outfitList(r.outside)}</div>
+    <div class="card"><h3>From your closet: inside</h3>${outfitList(r.inside)}</div>
     ${r.tips.length ? `<div class="card"><h3>Tips</h3><ul class="tips">${r.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
     <button class="btn pri wide" data-wore="${esc(date)}" data-ids="${esc(r.inside.concat(r.outside).map(x => x.item.id).join(','))}">I wore this</button>`;
 }

@@ -79,3 +79,52 @@ function daySummary(forecast, date) {
 }
 
 function round(n) { return Math.round(n); }
+
+// ---------- My phone's location ----------
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('No location on this device'));
+    navigator.geolocation.getCurrentPosition(
+      p => resolve({ lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3) }),
+      err => reject(err), { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
+  });
+}
+
+// Turns coordinates into a town name using OpenStreetMap's Nominatim.
+async function placeName(lat, lon) {
+  try {
+    const res = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=' + lat + '&lon=' + lon);
+    const a = (await res.json()).address || {};
+    return { name: a.city || a.town || a.village || a.municipality || a.county || 'My location', country: a.country || '' };
+  } catch (e) {
+    return { name: 'My location', country: '' };
+  }
+}
+
+function kmBetween(a, b) {
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// "Follow me": keeps S.here up to date (at most every 30 minutes).
+let hereTried = 0;
+async function updateHere() {
+  if (Date.now() - hereTried < 30 * 60 * 1000 && S.here) return false;
+  hereTried = Date.now();
+  try {
+    const pos = await getPosition();
+    const moved = !S.here || kmBetween(S.here, pos) > 5;
+    if (moved) {
+      const n = await placeName(pos.lat, pos.lon);
+      const home = homePlace();
+      S.here = { id: 'here', name: n.name, country: n.country, lat: pos.lat, lon: pos.lon, wind: home ? home.wind : 25 };
+      delete S.weather.here;
+      save();
+    }
+    return moved;
+  } catch (e) {
+    return false;
+  }
+}

@@ -31,10 +31,12 @@ async function renderPlanner() {
     const w = await weatherFor(date, place, plan.manual);
     let summary = '<span class="muted">No forecast yet</span>';
     let gapNote = '';
-    if (w && S.items.length) {
+    if (w && S.items.some(i => !i.todo)) {
       const r = dressFor(w, place, plan.dayType, date, uses);
       summary = r.outside.concat(r.inside).map(x => esc(x.item.name)).join(' · ') || '<span class="muted">Nothing picked</span>';
       if (r.gaps.length) gapNote = `<div class="gapline">${esc(r.gaps[0].text)}</div>`;
+    } else if (w) {
+      summary = generalOutfit(w, place, plan.dayType, null).map(x => esc(x.text)).join(' · ');
     }
     html += `<div class="card day">
       <div class="row between"><a href="#" data-openday="${date}"><b>${esc(niceDate(date))}</b></a>
@@ -83,6 +85,8 @@ async function renderTrip(id) {
     ${p.gaps.length ? `<div class="card gaps"><h3>Missing for this trip</h3>${p.gaps.map(g => `<div class="gap"><b>${esc(g.text)}</b><button class="btn small" data-hunt="${esc(g.need)}">Shop for ${esc(g.need)}</button></div>`).join('')}</div>` : ''}
     ${p.sections.filter(s => s.rows.length).map(s => `<div class="card"><h3>${esc(s.name)}</h3>
       ${s.rows.map(x => row(x.item.id, `<b>${esc(x.item.name)}</b>`, x.days > 1 ? 'Wear on ' + x.days + ' days' : '', thumb(x.item, 'thumb sm'))).join('')}</div>`).join('')}
+    <div class="card general"><h3>What to bring (general)</h3><p class="fine">The types of clothing this trip's weather calls for.</p>
+      ${generalForTrip(days, place, t).map(x => `<div class="grow-row"><b>${esc(x)}</b></div>`).join('') || '<p class="muted">No forecast for these dates yet.</p>'}</div>
     <div class="card"><h3>Basics</h3>${p.basics.map(b => row('b:' + b, esc(b), '')).join('')}</div>
     <div class="card"><h3>Day by day</h3>${days.map(d => `<a class="pick" href="#" data-openday="${d.date}"><span><b>${esc(niceDate(d.date))}</b><small>${d.weather ? round(d.weather.tempMin) + '° to ' + round(d.weather.tempMax) + '°, ' + esc(d.weather.words) : 'No forecast yet'}</small></span></a>`).join('')}</div>`;
 }
@@ -129,4 +133,15 @@ function onTripSubmit(e) {
   save();
   go('#trip/' + id);
   return true;
+}
+
+// Every type of clothing the trip's days call for, without repeats.
+function generalForTrip(days, place, trip) {
+  const type = HOLIDAY_TYPES.find(h => h.id === trip.type) || HOLIDAY_TYPES[0];
+  const seen = [];
+  for (const d of days) {
+    if (!d.weather) continue;
+    for (const r of generalOutfit(d.weather, place, type.day, null)) if (!seen.includes(r.text)) seen.push(r.text);
+  }
+  return seen;
 }

@@ -9,7 +9,7 @@ const COLD_SHIFT = { cold: 3, normal: 0, warm: -3 };   // runs cold = it feels 3
 
 function slotOf(item) { return (CATEGORIES.find(c => c.id === item.cat) || {}).slot || 'other'; }
 function isFace(item) { return !!(CATEGORIES.find(c => c.id === item.cat) || {}).face; }
-function itemsIn(slot) { return S.items.filter(i => slotOf(i) === slot && !i.away); }
+function itemsIn(slot) { return S.items.filter(i => slotOf(i) === slot && !i.away && !i.todo); }
 
 function daysBetween(a, b) { return Math.round((new Date(a) - new Date(b)) / 86400000); }
 
@@ -123,7 +123,8 @@ function dressFor(w, place, dayTypeId, date, uses) {
     }
     if (coat) {
       add('outside', 'outer', coat, outerNeed > 0.5 ? 'Warmth for the coldest hours' : 'Light cover');
-      if (outerNeed - (coat.warmth || 2) > 1.2) gap('warmth', 'warmer coat', 'Even your warmest coat is not enough for ' + round(n.effT) + ' °C', GAP_TIPS.warmth);
+      const layered = out.inside.some(x => x.slot === 'base') && (n.effT >= 14 || out.inside.some(x => x.slot === 'mid'));
+      if (layered && outerNeed - (coat.warmth || 2) > 1.2) gap('warmth', 'warmer coat', 'Even your warmest coat is not enough for ' + round(n.effT) + ' °C', GAP_TIPS.warmth);
     } else if (outerNeed > 0.5 || n.rain || n.wind) {
       gap('outer', 'coat or jacket', 'No coats or jackets in your closet yet', '');
     }
@@ -175,4 +176,46 @@ function pad(h) { return String(h).padStart(2, '0'); }
 function recordGaps(result, date) {
   for (const g of result.gaps) S.gaps[g.key] = { need: g.need, text: g.text, tip: g.tip, date };
   save();
+}
+
+// ---------- General outfit (no closet needed) ----------
+// The ideal outfit described as types of clothing, then checked against my closet:
+// 'have' = I own something that fits, 'notquite' = I own something but it falls short, 'missing'.
+function generalOutfit(w, place, dayTypeId, closet) {
+  const n = needsFor(w, place);
+  const T = n.effT;
+  const day = DAY_TYPES.find(d => d.id === dayTypeId) || DAY_TYPES[0];
+  const smart = day.formal !== 'casual';
+  const rows = [];
+  const add = (slot, text) => rows.push({ slot, text });
+
+  add('base', T < 0 ? 'Thermal long-sleeve (merino or HEATTECH-type)' : T < 10 ? 'Long-sleeve top' : T < 18 ? (smart ? 'Shirt or light top' : 'T-shirt or light top') : 'Breathable tee in cotton or linen');
+  if (T < 14) add('mid', T < 0 ? 'Merino or wool jumper' : T < 8 ? 'Thin knit jumper or cardigan' : 'Light cardigan or sweatshirt');
+  if (day.id === 'evening') add('bottom', 'Smart trousers, or a dress with tights');
+  else add('bottom', T < 5 ? (smart ? 'Warm smart trousers' : 'Warm trousers or jeans') : (smart ? 'Smart trousers or a skirt' : 'Trousers, jeans or a skirt'));
+  if (T < -2) add('legs', 'Thermal leggings under your trousers');
+
+  if (T < 18 || n.rain || n.wind) {
+    let coat = T < -5 ? 'Knee-length down coat' : T < 2 ? 'Warm down or padded coat' : T < 8 ? 'Wool coat or padded jacket' : T < 14 ? 'Light jacket' : 'Light rain jacket';
+    const extra = [];
+    if (n.wind === 2 && T < 15) extra.push('windproof'); else if (n.wind === 1 && T < 15) extra.push('wind-resistant');
+    if (n.rain === 2) extra.push('waterproof'); else if (n.rain === 1) extra.push('water-repellent');
+    if (n.rain || n.snow) extra.push('with a hood');
+    add('outer', coat + (extra.length ? ', ' + extra.join(', ') : ''));
+  }
+  add('shoes', n.snow ? 'Insulated, snow-proof boots with good grip' : n.rain ? 'Waterproof shoes or boots'
+    : T < 0 ? 'Warm boots' : day.id === 'evening' ? 'Smart shoes' : day.walk === 'lots' ? 'Comfortable walking shoes' : (smart ? 'Smart, comfortable shoes' : 'Comfortable shoes'));
+  if (T < 7 || (n.wind && T < 12)) add('scarf', 'Scarf');
+  if (T < 3) add('hat', 'Warm hat');
+  if (T < 2) add('gloves', 'Gloves');
+
+  // Compare with what the closet picked and the gaps it found.
+  const picked = closet ? closet.inside.concat(closet.outside) : [];
+  const gapSlots = closet ? closet.gaps.map(g => /rain-[12]|wind-|warmth|outer/.test(g.key) ? 'outer' : /shoes/.test(g.key) ? 'shoes' : g.key) : [];
+  for (const r of rows) {
+    const hit = picked.find(x => x.slot === r.slot || (r.slot === 'bottom' && x.slot === 'dress'));
+    r.item = hit ? hit.item : null;
+    r.status = !hit ? 'missing' : gapSlots.includes(r.slot) ? 'notquite' : 'have';
+  }
+  return rows;
 }

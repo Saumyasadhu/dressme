@@ -16,14 +16,17 @@ const FILTERS = [['all', 'All'], ['outer', 'Coats'], ['mid', 'Layers'], ['base',
 function renderCloset() {
   setTitle('Closet');
   const q = closetSearch.toLowerCase();
-  const list = S.items.filter(i => {
+  const list = S.items.filter(i => !i.todo).filter(i => {
     const slot = slotOf(i);
     const okF = closetFilter === 'all' || slot === closetFilter || (closetFilter === 'acc' && ['scarf', 'hat', 'gloves', 'other'].includes(slot)) || (closetFilter === 'bottom' && ['bottom', 'legs', 'dress'].includes(slot));
     const okQ = !q || [i.name, i.brand, i.line, i.colourName].join(' ').toLowerCase().includes(q);
     return okF && okQ;
   });
   const groupCount = g => g ? S.items.filter(i => i.group === g).length : 1;
+  const todo = S.items.filter(i => i.todo);
   main().innerHTML = `
+    ${todo.length ? `<div class="card todo"><h3>To finish (${todo.length})</h3><p class="fine">Saved for later. Not used in outfits until finished.</p>
+      ${todo.map(i => `<a class="pick" href="#quick/${esc(i.id)}">${thumb(i)}<span><b>${esc(i.name || 'New item')}</b><small>${esc(i.brand || i.link || '')}</small></span></a>`).join('')}</div>` : ''}
     <div class="row"><input type="search" id="cSearch" placeholder="Search: camel, Uniqlo, coat" value="${esc(closetSearch)}" class="grow">
     <button class="btn pri" data-go="#add">Add</button></div>
     <div class="chips">${FILTERS.map(([v, l]) => `<button class="chip ${closetFilter === v ? 'on' : ''}" data-filter="${v}">${l}</button>`).join('')}</div>
@@ -48,6 +51,7 @@ function renderItem(id) {
       ${photoCache[i.id] ? `<div class="photo"><img id="itemPhoto" src="${photoCache[i.id]}" alt=""><p class="fine">Tap the fabric to read its colour.</p></div>` : `<div class="bigswatch" style="background:${esc(i.colour || '#ccc')}"></div>`}
       <h3>${esc(i.name || 'Unnamed')}</h3>
       <p class="muted">${esc([i.brand, i.line, cat.name, i.size && 'size ' + i.size].filter(Boolean).join(' · '))}${(i.qty || 1) > 1 ? ' · ×' + i.qty : ''}</p>
+      <p class="fine">${esc(layerText(i))}</p>
       <p><span class="dot dot-${fit}"></span> ${esc(i.colourName || 'No colour')} · ${esc(FIT_LABEL[fit])}${cat.face && fit === 'avoid' ? ' (wear it away from your face, or with a scarf in your colours)' : ''}</p>
     </div>
     <div class="card"><h3>Ratings</h3>
@@ -64,7 +68,8 @@ function renderItem(id) {
     </div>
     ${siblings.length ? `<div class="card"><h3>Other colours</h3>${siblings.map(s => `<a class="pick" href="#item/${esc(s.id)}">${thumb(s)}<span><b>${esc(s.colourName || s.name)}</b></span>${fitDot(s)}</a>`).join('')}</div>` : ''}
     <div class="row wrap">
-      <button class="btn pri" data-go="#edit/${esc(i.id)}">Edit</button>
+      <button class="btn pri" data-go="#quick/${esc(i.id)}">Edit tags</button>
+      <button class="btn" data-go="#edit/${esc(i.id)}">All details</button>
       <button class="btn" data-dup="${esc(i.id)}">Duplicate</button>
       <button class="btn" data-variant="${esc(i.id)}">Add another colour</button>
       ${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Open shop page</a>` : ''}
@@ -75,15 +80,19 @@ function renderItem(id) {
 function renderAdd() {
   setTitle('Add clothes');
   main().innerHTML = `
+    <div class="card"><h3>Quick add with tags</h3>
+      <p class="muted">Tap what it is and what it's made of. I work out the layer and ratings.</p>
+      <button class="btn pri wide" data-go="#quick/new">Quick add</button></div>
     <div class="card"><h3>Quick type</h3>
       <form id="quickForm" class="row"><input name="q" class="grow" placeholder="black Uniqlo HEATTECH turtleneck M" required><button class="btn pri">Fill</button></form></div>
     <div class="card"><h3>Scan a care label</h3>
       <p class="muted">Snap the fabric label. I read the materials (English, German and more), then you check them.</p>
       <label class="btn pri file">Take or choose photo<input type="file" accept="image/*" capture="environment" id="labelFile" hidden></label>
       <p class="fine" id="scanStatus">The first scan needs internet to download the text reader, later scans work offline.</p></div>
-    <div class="card"><h3>From a store link</h3>
-      <form id="linkForm" class="row"><input name="url" type="url" class="grow" placeholder="https://www.uniqlo.com/..." required><button class="btn pri">Use</button></form>
-      <p class="fine">Tip: in the Zara, H&M or Uniqlo app tap Share, then DressMe.</p></div>
+    <div class="card"><h3>From store links</h3>
+      <form id="linkForm"><textarea name="urls" rows="3" placeholder="Paste one link, or several (one per line)" required></textarea>
+      <button class="btn pri">Add</button></form>
+      <p class="fine">One link opens quick add. Several links go to "To finish" in your closet, to complete later. Tip: in the Zara, H&M or Uniqlo app tap Share, then DressMe.</p></div>
     <div class="card"><h3>Other ways</h3>
       <button class="btn wide" data-go="#edit/new">Fill the form with drop-downs</button>
       <label class="btn wide file">Import a file (rated by Claude, or a backup)<input type="file" accept=".json,application/json" id="importFile" hidden></label>
@@ -92,10 +101,12 @@ function renderAdd() {
 }
 
 // ---------- The item form ----------
+// New items start in quick add, with tags guessed from what I already know.
 function startDraft(seed) {
   draft = Object.assign(itemDefaults(), seed || {});
   if (draft.line) applyLine(draft, draft.line, true);
-  go('#edit/draft');
+  draft.tags = guessTags(draft);
+  go('#quick/draft');
 }
 
 function applyLine(item, lineName, keepNamed) {
@@ -175,6 +186,7 @@ function readForm(form) {
   d.qty = Math.max(1, d.qty);
   for (const k of ['hood', 'collar', 'twoway']) d[k] = !!fd.get(k);
   d.activity = SHOE_ACTIVITIES.filter(a => fd.get('act_' + a));
+  if (d.colour === '#888888' && !d.colourName) d.colour = '';   // colour never chosen
   if (!d.colourName && d.colour) d.colourName = nearestColourName(d.colour);
 }
 
@@ -192,16 +204,19 @@ function onEditInput(e) {
 
 async function onEditChangeFile(e) {
   if (e.target.id !== 'photoFile' || !e.target.files[0]) return false;
-  readForm($('#itemForm'));
+  const quick = $('#quickAdd');
+  if (quick) readQuick(quick); else readForm($('#itemForm'));
   draft._photo = await shrinkPhoto(e.target.files[0]);
   photoCache[draft.id] = draft._photo;
-  renderEdit('draft');
+  if (quick) renderQuick('draft'); else renderEdit('draft');
   return true;
 }
 
 async function saveDraft(form) {
   readForm(form);
   const d = draft;
+  d.todo = false;
+  d.override = true;   // ratings from the full form count as my own
   if (d._photo) { await setPhoto(d.id, d._photo); delete d._photo; }
   const idx = S.items.findIndex(x => x.id === d.id);
   if (idx >= 0) S.items[idx] = d; else S.items.push(d);
@@ -279,6 +294,7 @@ async function importFile(file) {
     const it = Object.assign(itemDefaults(), raw, { id: newId(), worn: [] });
     if (!CATEGORIES.find(c => c.id === it.cat)) it.cat = 'other';
     if (!raw.source) it.source = 'claude';
+    if (raw.warmth != null) it.override = true;   // keep the ratings from the file
     if (!it.colourName && it.colour) it.colourName = nearestColourName(it.colour);
     S.items.push(it); n++;
   }
@@ -291,12 +307,15 @@ async function exportBackup() {
 }
 
 function nameFromLink(url) {
+  // Guess brand and name from a product address, e.g. zara.com/at/en/wool-blend-coat-p01234.html
   try {
     const u = new URL(url);
-    const host = u.hostname.replace(/^www\./, '').split('.')[0];
-    const slug = decodeURIComponent(u.pathname).split('/').filter(Boolean)
-      .map(p => p.replace(/\.(html?|aspx)$/, '')).filter(p => /[a-z]{3,}/i.test(p) && !/^(p|product|products|de|en|at|eu|women|damen|men)$/i.test(p)).pop() || '';
-    const brand = BRANDS.find(b => host.toLowerCase().includes(b.toLowerCase().replace(/[^a-z]/g, ''))) || '';
-    return { brand, name: slug.replace(/[-_]+/g, ' ').replace(/\b\d{5,}\b/g, '').replace(/\s+/g, ' ').trim() };
+    const host = u.hostname.toLowerCase().replace(/^www\d*\./, '');
+    const brand = BRANDS.find(b => b !== 'Other' && host.split('.').some(part => part === b.toLowerCase().replace(/[^a-z]/g, ''))) || '';
+    const parts = decodeURIComponent(u.pathname).split('/').filter(Boolean)
+      .map(p => p.replace(/\.(html?|aspx)$/, '').replace(/^productpage\./, ''))
+      .filter(p => /[a-z]{3,}/i.test(p) && !/^(p|product|products|productpage|de|en|at|de_at|en_at|eu|women|damen|men|herren|shop|prd|item)$/i.test(p));
+    const words = (parts.pop() || '').split(/[-_.\s]+/).filter(w => w && !/\d/.test(w));
+    return { brand, name: words.join(' ').replace(/^\w/, c => c.toUpperCase()) };
   } catch (e) { return { brand: '', name: '' }; }
 }

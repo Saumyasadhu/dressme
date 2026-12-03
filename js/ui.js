@@ -38,7 +38,7 @@ function options(list, selected) {
   return list.map(([v, label]) => `<option value="${esc(v)}" ${String(v) === String(selected) ? 'selected' : ''}>${esc(label)}</option>`).join('');
 }
 
-function placeById(id) { return S.places.find(p => p.id === id); }
+function placeById(id) { return id === 'here' ? S.here || null : S.places.find(p => p.id === id); }
 function homePlace() { return placeById(S.me.homeId) || S.places[0] || null; }
 
 // The little picture for an item: its photo, or a swatch of its colour.
