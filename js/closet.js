@@ -48,7 +48,7 @@ function renderItem(id) {
   const link = /^https?:\/\//.test(i.link || '') ? i.link : '';
   main().innerHTML = `
     <div class="card">
-      ${photoCache[i.id] ? `<div class="photo"><img id="itemPhoto" src="${photoCache[i.id]}" alt=""><p class="fine">Tap the fabric to read its colour.</p></div>` : `<div class="bigswatch" style="background:${esc(i.colour || '#ccc')}"></div>`}
+      ${photoCache[i.id] ? `<div class="photo"><img id="itemPhoto" src="${photoCache[i.id]}" alt=""><p class="fine">Tap the fabric to read its colour.</p></div>` : `<div class="bigswatch iconbox">${clothIcon(i.cat, i.colour)}</div>`}
       <h3>${esc(i.name || 'Unnamed')}</h3>
       <p class="muted">${esc([i.brand, i.line, cat.name, i.size && 'size ' + i.size].filter(Boolean).join(' · '))}${(i.qty || 1) > 1 ? ' · ×' + i.qty : ''}</p>
       <p class="fine">${esc(layerText(i))}</p>
@@ -92,7 +92,7 @@ function renderAdd() {
     <div class="card"><h3>From store links</h3>
       <form id="linkForm"><textarea name="urls" rows="3" placeholder="Paste one link, or several (one per line)" required></textarea>
       <button class="btn pri">Add</button></form>
-      <p class="fine">One link opens quick add. Several links go to "To finish" in your closet, to complete later. Tip: in the Zara, H&M or Uniqlo app tap Share, then DressMe.</p></div>
+      <p class="fine">One link opens quick add. Several links go to "To finish" in your closet, to complete later. Tip: in the Zara, H&M or Uniqlo app tap Share, then Garmen.</p></div>
     <div class="card"><h3>Other ways</h3>
       <button class="btn wide" data-go="#edit/new">Fill the form with drop-downs</button>
       <label class="btn wide file">Import a file (rated by Claude, or a backup)<input type="file" accept=".json,application/json" id="importFile" hidden></label>
@@ -280,7 +280,7 @@ async function scanLabel(file) {
 // ---------- Import and export ----------
 async function importFile(file) {
   let data;
-  try { data = JSON.parse(await readFileText(file)); } catch (e) { toast('That file isn\'t a DressMe file.'); return; }
+  try { data = JSON.parse(await readFileText(file)); } catch (e) { toast('That file isn\'t a Garmen file.'); return; }
   if (data.backup && data.state) {
     if (!confirm('Replace everything on this phone with this backup?')) return;
     S = Object.assign(freshState(), data.state);
@@ -303,7 +303,7 @@ async function importFile(file) {
 
 async function exportBackup() {
   const photos = await dbAllPhotos();
-  downloadFile('dressme-backup-' + today() + '.json', JSON.stringify({ dressme: 1, backup: true, state: S, photos }));
+  downloadFile('garmen-backup-' + today() + '.json', JSON.stringify({ dressme: 1, backup: true, state: S, photos }));
 }
 
 function nameFromLink(url) {

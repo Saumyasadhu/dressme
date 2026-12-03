@@ -49,7 +49,7 @@ function renderSettings() {
       <button class="btn danger" id="wipeBtn">Delete everything</button></div>
     </div>
     <div class="card"><h3>About</h3>
-      <p class="fine">DressMe works offline. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Label reading by Tesseract.js. Place names from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
+      <p class="fine">Garmen works offline. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Label reading by Tesseract.js. Place names from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
     </div>`;
 }
 
@@ -136,7 +136,7 @@ async function addHerePlace(btn) {
     if (near) { toast('You are in ' + near.name + ', already saved'); renderSettings(); return; }
     addPlace({ name: n.name, country: n.country, lat: pos.lat, lon: pos.lon });
   } catch (e) {
-    toast(e && e.code === 1 ? 'Location is blocked. Allow it for DressMe in your phone settings.' : 'Could not find your location. Try the search instead.');
+    toast(e && e.code === 1 ? 'Location is blocked. Allow it for Garmen in your phone settings.' : 'Could not find your location. Try the search instead.');
     btn.textContent = 'Use my location';
   }
 }

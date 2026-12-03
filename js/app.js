@@ -113,7 +113,7 @@ window.addEventListener('beforeinstallprompt', e => {
   installPrompt = e;
   $('#installBtn').classList.remove('hide');
 });
-window.addEventListener('appinstalled', () => { $('#installBtn').classList.add('hide'); toast('DressMe is installed'); });
+window.addEventListener('appinstalled', () => { $('#installBtn').classList.add('hide'); toast('Garmen is installed'); });
 document.addEventListener('click', async e => {
   if (e.target.id !== 'installBtn' || !installPrompt) return;
   installPrompt.prompt();

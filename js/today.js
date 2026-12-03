@@ -82,7 +82,7 @@ async function renderDayOutput(date, place, plan) {
   }
   const r = dressFor(w, place, plan.dayType, date, {});
   if (date === today()) recordGaps(r, date);
-  box.innerHTML = weatherCard(w, place) + generalCard(generalOutfit(w, place, plan.dayType, r), true) + outfitCards(r, date);
+  box.innerHTML = weatherCard(w, place) + generalCard(generalOutfit(w, place, plan.dayType, r), true) + outfitCards(r, w, date);
 }
 
 function weatherCard(w, place) {
@@ -90,7 +90,7 @@ function weatherCard(w, place) {
   const saved = w.manual ? 'Your own numbers' : 'Forecast saved ' + new Date(w.savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return `<div class="card weather">
     <div class="wtop">
-      <div><div class="big">${round(w.tempMin)}° to ${round(w.tempMax)}°</div>
+      ${weatherIcon(w.code)}<div><div class="big">${round(w.tempMin)}° to ${round(w.tempMax)}°</div>
       <div class="muted">${esc(w.words)} · feels ${round(w.feelsMin)}° to ${round(w.feelsMax)}° · ${esc(place ? place.name : '')}</div></div>
     </div>
     <div class="hours">${step.map(x => `<div><b>${pad(x.h)}</b><span>${round(x.feels)}°</span><small>${x.pp >= 40 ? x.pp + '%' : round(x.wind) + ' km/h'}</small></div>`).join('')}</div>
@@ -99,30 +99,107 @@ function weatherCard(w, place) {
   </div>`;
 }
 
-// The general outfit: types of clothing, marked against my closet when I have one.
+// ---------- Layers ----------
+// Layers are numbered from the skin outwards: base, mid, outer, then bottoms, under-layers and shoes.
+const LAYER_ORDER = ['base', 'dress', 'mid', 'outer', 'bottom', 'legs', 'shoes'];
+const LAYER_NAME = { base: 'Base', dress: 'Dress', mid: 'Mid', outer: 'Outer', bottom: 'Bottoms', legs: 'Under', shoes: 'Shoes' };
+const ACC_SLOTS = ['scarf', 'hat', 'gloves'];
+
+function numberLayers(slots) {
+  const nums = {};
+  LAYER_ORDER.filter(s => slots.includes(s)).forEach((s, i) => { nums[s] = i + 1; });
+  return nums;
+}
+
+// The general outfit: types of clothing, numbered like my layers, marked against my closet.
 function generalCard(rows, withCloset) {
   const mark = r => !withCloset ? '' : r.status === 'have' ? `<span class="tag tag-have">You have: ${esc(r.item.name)}</span>`
     : r.status === 'notquite' ? `<span class="tag tag-not">Not quite: ${esc(r.item.name)}</span>`
     : `<span class="tag tag-miss">Missing</span>`;
-  const where = { outer: 'Outside', shoes: 'Outside', scarf: 'Outside', hat: 'Outside', gloves: 'Outside' };
+  const layers = rows.filter(r => !ACC_SLOTS.includes(r.slot)).sort((a, b) => LAYER_ORDER.indexOf(a.slot) - LAYER_ORDER.indexOf(b.slot));
+  const accs = rows.filter(r => ACC_SLOTS.includes(r.slot));
+  const nums = numberLayers(layers.map(r => r.slot));
   return `<div class="card general"><h3>What to wear</h3>
-    ${rows.map(r => `<div class="grow-row"><small>${where[r.slot] || 'Inside'}</small><b>${esc(r.text)}</b>${mark(r)}</div>`).join('')}
+    ${layers.map(r => `<div class="layer">${num(nums[r.slot])}${clothIcon(r.slot === 'bottom' ? 'trousers' : r.slot === 'legs' ? 'leggings' : r.slot === 'outer' ? 'coat' : r.slot === 'mid' ? 'jumper' : r.slot, '')}
+      <div class="ltext"><small>${LAYER_NAME[r.slot] || ''}</small><b>${esc(r.text)}</b>${mark(r)}</div></div>`).join('')}
+    ${accs.length ? `<div class="accline"><small>Accessories</small><div class="accitems">${accs.map(r => `<span>${esc(r.text)}${withCloset && r.status !== 'have' ? ' <span class="tag tag-miss">Missing</span>' : ''}</span>`).join('')}</div></div>` : ''}
   </div>`;
 }
 
-function outfitList(list) {
-  if (!list.length) return '<p class="muted">Nothing needed.</p>';
-  return list.map(x => `<a class="pick" href="#item/${esc(x.item.id)}">${thumb(x.item)}<span><b>${esc(x.item.name || 'Unnamed')}</b><small>${esc(x.why || (CATEGORIES.find(c => c.id === x.item.cat) || {}).name)}</small></span>${fitDot(x.item)}</a>`).join('');
+function num(n) { return `<span class="num">${n || ''}</span>`; }
+
+function layersCard(r) {
+  const all = r.inside.concat(r.outside).filter(x => !ACC_SLOTS.includes(x.slot))
+    .sort((a, b) => LAYER_ORDER.indexOf(a.slot) - LAYER_ORDER.indexOf(b.slot));
+  const nums = numberLayers(all.map(x => x.slot));
+  // Warmth bar: what each body layer adds, against what the weather asks for.
+  const need = r.needs.warmthNeed;
+  const parts = all.filter(x => ['base', 'dress', 'mid', 'outer', 'legs'].includes(x.slot))
+    .map(x => ({ w: (x.item.warmth || 2) * (x.slot === 'legs' ? 0.3 : 1), c: x.item.colour || 'var(--band)', n: nums[x.slot] }));
+  const accW = r.outside.filter(x => ACC_SLOTS.includes(x.slot)).length ? 1 : 0;
+  if (accW) parts.push({ w: accW, c: 'var(--hi)', n: 'acc' });
+  const have = parts.reduce((t, p) => t + p.w, 0);
+  const scale = Math.max(need, have, 1);
+  const bar = parts.map(p => `<span style="width:${(p.w / scale * 100).toFixed(1)}%;background:${esc(p.c)}" title="${p.n === 'acc' ? 'Accessories' : 'Layer ' + p.n}"></span>`).join('')
+    + (have < need ? `<span class="short" style="width:${((need - have) / scale * 100).toFixed(1)}%"></span>` : '');
+  const caption = need < 0.5 ? 'Warm day: light layers are plenty.'
+    : have >= need ? 'Warm enough: your layers give ' + round(have) + ' of the ' + round(need) + ' warmth points this weather needs.'
+    : 'A little short: ' + round(have) + ' of ' + round(need) + ' warmth points. Add a warmer layer if you can.';
+  return `<div class="card"><h3>Your layers</h3>
+    ${all.map(x => `<a class="layer" href="#item/${esc(x.item.id)}">${num(nums[x.slot])}${itemPic(x.item)}
+      <div class="ltext"><small>${LAYER_NAME[x.slot] || ''}${x.why ? ' · ' + esc(x.why) : ''}</small><b>${esc(x.item.name || 'Unnamed')}</b></div>${fitDot(x.item)}</a>`).join('') || '<p class="muted">Nothing picked.</p>'}
+    ${parts.length ? `<div class="wbar">${bar}</div><p class="fine">${esc(caption)}</p>` : ''}
+  </div>`;
 }
 
-function outfitCards(r, date) {
-  const gaps = r.gaps.map(g => `<div class="gap"><b>${esc(g.text)}</b>${g.tip ? `<p>${esc(g.tip)}</p>` : ''}
+// What comes off indoors and goes back on outside, by layer number.
+function offOnCard(r, w) {
+  const all = r.inside.concat(r.outside).filter(x => !ACC_SLOTS.includes(x.slot));
+  const nums = numberLayers(all.map(x => x.slot));
+  const outer = r.outside.filter(x => x.slot === 'outer');
+  const accs = r.outside.filter(x => ACC_SLOTS.includes(x.slot)).map(x => x.slot);
+  const keep = r.inside.filter(x => ['base', 'dress', 'mid'].includes(x.slot)).map(x => nums[x.slot]).sort();
+  const off = outer.map(x => nums[x.slot] + ' ' + (x.item.name || 'coat')).concat(accs);
+  if (!off.length) return `<div class="card"><h3>Take off, put on</h3><p class="muted">Nothing to take off: same outfit inside and out.</p></div>`;
+  const mid = r.inside.find(x => x.slot === 'mid');
+  const morning = w.hours.filter(x => x.h <= 9), afternoon = w.hours.filter(x => x.h >= 12 && x.h <= 16);
+  let later = '';
+  if (morning.length && afternoon.length && Math.max(...afternoon.map(x => x.feels)) - Math.min(...morning.map(x => x.feels)) >= 6 && accs.length) {
+    later = 'After 13:00 the ' + accs.filter(a => a !== 'gloves').concat(accs.includes('gloves') ? ['gloves'] : []).join(' and ') + ' can go in your bag.';
+  }
+  return `<div class="card"><h3>Take off, put on</h3><div class="offon">
+    <div class="in"><b>Going inside</b>Off: ${esc(off.join(', '))}.<br>Keep on: ${keep.length ? 'layer ' + keep.join(' and ') : 'what you have under'}, chosen for about 21 °C.${mid && (mid.item.warmth || 2) >= 3 ? `<br>Too warm? Layer ${nums.mid} can come off too.` : ''}</div>
+    <div class="out"><b>Going outside</b>On: everything, coat closed up${accs.length ? ', plus ' + esc(accs.join(', ')) : ''}.${later ? '<br>' + esc(later) : ''}</div>
+  </div></div>`;
+}
+
+function accessoriesCard(r, w) {
+  const n = r.needs;
+  const rows = [];
+  const owned = r.outside.filter(x => ACC_SLOTS.includes(x.slot));
+  for (const x of owned) rows.push(`<a class="acc" href="#item/${esc(x.item.id)}">${itemPic(x.item)}<span>${esc(x.item.name)}</span></a>`);
+  const wanted = { scarf: n.effT < 7 || (n.wind && n.effT < 12), hat: n.effT < 3, gloves: n.effT < 2 };
+  for (const slot of ACC_SLOTS) {
+    if (wanted[slot] && !owned.find(x => x.slot === slot)) rows.push(`<div class="acc">${clothIcon(slot, '')}<span class="missing">${slot[0].toUpperCase() + slot.slice(1)} missing</span></div>`);
+  }
+  const wet = w.hours.filter(x => x.pp >= 50 || x.rain >= 0.3);
+  if (n.rain) rows.push(`<div class="acc">${clothIcon('umbrella', '')}<span>Umbrella${wet.length ? ', ' + pad(wet[0].h) + ':00 to ' + pad(wet[wet.length - 1].h + 1) + ':00' : ''}</span></div>`);
+  const sunny = w.hours.filter(x => x.code <= 1 && x.h >= 10 && x.h <= 16).length >= 3;
+  if (sunny) rows.push(`<div class="acc">${clothIcon('sunglasses', '')}<span>Sunglasses, bright day${n.snow || w.snowCm > 0 ? ' and snow glare' : ''}</span></div>`);
+  if (!rows.length) return '';
+  return `<div class="card"><h3>Accessories</h3><div class="accs">${rows.join('')}</div></div>`;
+}
+
+function outfitCards(r, w, date) {
+  const gaps = r.gaps.filter(g => !ACC_SLOTS.includes(g.key)).map(g => `<div class="gap"><b>${esc(g.text)}</b>${g.tip ? `<p>${esc(g.tip)}</p>` : ''}
     <button class="btn small" data-hunt="${esc(g.need)}">Shop for ${esc(g.need)}</button></div>`).join('');
+  const tips = r.tips.filter(t => !/hat and scarf can go in your bag|Unzip on trams/.test(t));
   return `
+    ${layersCard(r)}
+    ${offOnCard(r, w)}
+    ${accessoriesCard(r, w)}
     ${gaps ? `<div class="card gaps"><h3>Make the best of it</h3>${gaps}</div>` : ''}
-    <div class="card"><h3>From your closet: outside</h3>${outfitList(r.outside)}</div>
-    <div class="card"><h3>From your closet: inside</h3>${outfitList(r.inside)}</div>
-    ${r.tips.length ? `<div class="card"><h3>Tips</h3><ul class="tips">${r.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+    ${tips.length ? `<div class="card"><h3>Tips</h3><ul class="tips">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
     <button class="btn pri wide" data-wore="${esc(date)}" data-ids="${esc(r.inside.concat(r.outside).map(x => x.item.id).join(','))}">I wore this</button>`;
 }
 

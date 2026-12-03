@@ -1,6 +1,6 @@
-# DressMe
+# Garmen
 
-My closet, the weather and what to wear. An offline web app for my phone.
+**Dress with intent.** My closet, the weather and what to wear. An offline web app for my phone.
 
 **Open it:** https://saumyasadhu.github.io/dressme/
 
@@ -8,13 +8,13 @@ My closet, the weather and what to wear. An offline web app for my phone.
 
 1. Open the link above in Chrome.
 2. Tap the ⋮ menu, then **Install app** (or **Add to Home screen**).
-3. Open DressMe from the home screen. After the first visit it works without internet.
+3. Open Garmen from the home screen. After the first visit it works without internet.
 
-Once installed, DressMe appears in Android's **Share** menu. In the Zara, H&M or Uniqlo app (or in Chrome), tap Share, then DressMe, and the product link lands in a new item.
+Once installed, Garmen appears in Android's **Share** menu. In the Zara, H&M or Uniqlo app (or in Chrome), tap Share, then Garmen, and the product link lands in a new item.
 
 ## What it does
 
-- **Today / Tomorrow / any date:** weather for the place I pick, plus an outfit split into *outside* layers (coat, shoes, scarf, hat, gloves) and *inside* layers chosen for a heated room.
+- **Today / Tomorrow / any date:** weather for the place I pick, the general outfit for that weather, and my own numbered layers (base, mid, outer, bottoms, under, shoes) with a warmth bar, what to take off and put on going inside and out, and accessories (scarf, hat, gloves, umbrella, sunglasses).
 - **Honest gaps:** if nothing I own handles the wind, rain, snow or cold, it says so, gives a make-do tip, and lists the gap under Shopping.
 - **Planner:** up to 16 days ahead, with a place and day type per day, and rotation so the same jumper doesn't come up three days running.
 - **Trips and holiday packing:** outfits per day and a packing checklist that reuses pieces, taking laundry and bag size into account.
@@ -73,6 +73,9 @@ A JSON file with an `items` list. Every field is optional except `name`.
 | `index.html` | The page and bottom navigation |
 | `css/app.css` | Look and layout |
 | `js/data.js` | Categories, brands and lines, fibres, colour names, colour seasons |
+| `js/icons.js` | Clothing and weather icons, the Garmen logo |
+| `js/theme.js` | Colour palettes and light/dark |
+| `js/tags.js` | Quick add with tags |
 | `js/store.js` | Saving to the phone |
 | `js/colour.js` | Colour naming, palette check, photo colour picking |
 | `js/fabric.js` | Reading fabric labels, estimating ratings, quick type |

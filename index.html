@@ -3,16 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2b1d16">
-  <meta name="description" content="DressMe: my closet, the weather and what to wear. Works offline.">
-  <title>DressMe</title>
+  <meta name="theme-color" content="#1f5c5c">
+  <meta name="description" content="Garmen: dress with intent. My closet, the weather and what to wear. Works offline.">
+  <title>Garmen</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png">
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <header><h1 id="title">DressMe</h1><button id="installBtn" class="btn small pri hide">Install app</button></header>
+  <header>
+    <a class="brand" href="#today" aria-label="Garmen, go to Today"><img src="icons/logo.svg" alt="" width="36" height="36"><span><b>Garmen</b><small>Dress with intent</small></span></a>
+    <button id="installBtn" class="btn small hide">Install app</button>
+  </header>
+  <h2 id="title" class="pagetitle">Today</h2>
   <main id="main"><p class="muted">Opening…</p></main>
   <div id="toast" role="status" aria-live="polite"></div>
 
@@ -27,6 +32,7 @@
 
   <!-- My scripts, in the order they depend on each other -->
   <script src="js/data.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/store.js"></script>
   <script src="js/colour.js"></script>

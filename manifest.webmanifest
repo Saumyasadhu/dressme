@@ -1,14 +1,15 @@
 {
-  "name": "DressMe",
-  "short_name": "DressMe",
-  "description": "My closet, the weather and what to wear. Works offline.",
+  "name": "Garmen: dress with intent",
+  "short_name": "Garmen",
+  "description": "Dress with intent. My closet, the weather and what to wear. Works offline.",
   "start_url": "./#today",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f7f3ee",
-  "theme_color": "#2b1d16",
+  "background_color": "#1f5c5c",
+  "theme_color": "#1f5c5c",
   "icons": [
+    { "src": "icons/logo.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }

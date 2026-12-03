@@ -9,7 +9,7 @@ function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function setTitle(t) { $('#title').textContent = t; }
+function setTitle(t) { $('#title').textContent = t; document.title = t + ' · Garmen'; }
 
 function toast(msg) {
   const t = $('#toast');
@@ -41,11 +41,11 @@ function options(list, selected) {
 function placeById(id) { return id === 'here' ? S.here || null : S.places.find(p => p.id === id); }
 function homePlace() { return placeById(S.me.homeId) || S.places[0] || null; }
 
-// The little picture for an item: its photo, or a swatch of its colour.
+// The little picture for an item: its photo, or its clothing icon in its colour.
 function thumb(item, cls = 'thumb') {
   const photo = photoCache[item.id];
   if (photo) return `<img class="${cls}" src="${photo}" alt="">`;
-  return `<span class="${cls} swatch" style="background:${esc(item.colour || '#ccc')}"></span>`;
+  return `<span class="${cls} iconbox">${clothIcon(item.cat, item.colour, 'ico')}</span>`;
 }
 
 function fitDot(item) {
