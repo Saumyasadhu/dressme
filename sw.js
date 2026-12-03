@@ -3,7 +3,7 @@
 // It keeps a copy of the app's own files, and of the label reader once it has been downloaded.
 // When I change the app, I bump VERSION so phones fetch the new files.
 
-const VERSION = 'dressme-v2';
+const VERSION = 'dressme-v3';
 const APP_FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/data.js', './js/store.js', './js/colour.js', './js/fabric.js', './js/weather.js',
@@ -41,12 +41,16 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // My own files: answer from the saved copy straight away, refresh it in the background.
+  // My own files: get the newest version when online, use the saved copy when offline.
   if (url.origin === self.location.origin) {
     e.respondWith(caches.open(VERSION).then(async c => {
-      const hit = await c.match(e.request, { ignoreSearch: true });
-      const fresh = fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; }).catch(() => hit);
-      return hit || fresh;
+      try {
+        const res = await fetch(e.request);
+        if (res.ok) c.put(e.request, res.clone());
+        return res;
+      } catch (err) {
+        return (await c.match(e.request, { ignoreSearch: true })) || c.match('./index.html');
+      }
     }));
   }
 });
