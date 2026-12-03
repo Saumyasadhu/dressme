@@ -3,7 +3,7 @@
 // It keeps a copy of the app's own files, and of the label reader once it has been downloaded.
 // When I change the app, I bump VERSION so phones fetch the new files.
 
-const VERSION = 'dressme-v1';
+const VERSION = 'dressme-v2';
 const APP_FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/data.js', './js/store.js', './js/colour.js', './js/fabric.js', './js/weather.js',

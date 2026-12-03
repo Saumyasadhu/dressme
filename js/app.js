@@ -100,6 +100,22 @@ function handleShare() {
   return true;
 }
 
+// Install button: Chrome tells me when the app can be installed, and I show my own button.
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+  $('#installBtn').classList.remove('hide');
+});
+window.addEventListener('appinstalled', () => { $('#installBtn').classList.add('hide'); toast('DressMe is installed'); });
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'installBtn' || !installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  $('#installBtn').classList.add('hide');
+});
+
 async function start() {
   await loadState();
   window.addEventListener('hashchange', route);
