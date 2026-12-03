@@ -49,8 +49,17 @@ header .btn { border-color: #fff; color: #fff; background: rgba(255,255,255,.12)
 h1 { font-size: 26px; margin: 0; letter-spacing: -0.01em; }
 .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
 .brand img { border-radius: 9px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.25); }
-.brand b { display: block; font: 600 21px/1.1 Georgia, "Times New Roman", serif; letter-spacing: 0.02em; }
-.brand small { display: block; font-size: 12px; opacity: .85; letter-spacing: 0.04em; }
+/* Wordmark: label-style capitals. Fonts are saved in the app, so this works offline. */
+@font-face { font-family: 'Marcellus'; src: url('../fonts/marcellus.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Jost'; src: url('../fonts/jost.woff2') format('woff2'); font-display: swap; }
+.wm { display: block; line-height: 1.1; }
+.wm .nm { display: block; font-family: 'Marcellus', Georgia, serif; font-size: 23px; letter-spacing: 0.2em; }
+.wm .tg { display: block; font-family: 'Jost', system-ui, sans-serif; font-size: 11px; letter-spacing: 0.16em; margin-top: 5px; opacity: 0.9; }
+/* Finished state: the T sits at the end of INTENT. Before the drop, it still hangs on GARMEN. */
+.wm .t1 { visibility: hidden; }
+.tdrop .wm .t1 { visibility: visible; }
+.tdrop .wm .slot { visibility: hidden; }
+.flyer { position: absolute; left: 0; top: 0; pointer-events: none; white-space: pre; transform-origin: 0 0; color: #fff; }
 .pagetitle { font-size: 24px; margin: 4px 16px 0; max-width: 640px; letter-spacing: -0.01em; }
 @media (min-width: 672px) { .pagetitle { margin-left: auto; margin-right: auto; padding: 0 16px; } }
 h3 { font-size: 17px; margin: 0 0 8px; color: var(--link); }

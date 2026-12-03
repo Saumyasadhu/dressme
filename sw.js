@@ -3,9 +3,9 @@
 // It keeps a copy of the app's own files, and of the label reader once it has been downloaded.
 // When I change the app, I bump VERSION so phones fetch the new files.
 
-const VERSION = 'garmen-v6';
+const VERSION = 'garmen-v7';
 const APP_FILES = [
-  './', './index.html', './manifest.webmanifest', './css/app.css',
+  './', './index.html', './manifest.webmanifest', './css/app.css', './fonts/marcellus.woff2', './fonts/jost.woff2',
   './js/data.js', './js/icons.js', './js/theme.js', './js/tags.js', './js/store.js', './js/colour.js', './js/fabric.js', './js/weather.js',
   './js/outfit.js', './js/packing.js', './js/ui.js', './js/today.js', './js/planner.js',
   './js/closet.js', './js/shop.js', './js/settings.js', './js/app.js',

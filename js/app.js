@@ -122,11 +122,54 @@ document.addEventListener('click', async e => {
   $('#installBtn').classList.add('hide');
 });
 
+// The wordmark first reads GARMENT. Once per app start, the T tips off and drops
+// into the empty space at the end of INTENT. Skipped if the phone asks for less motion.
+async function dropT() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const root = document.documentElement;
+  root.classList.add('tdrop');
+  try {
+    await Promise.race([document.fonts.load('23px Marcellus'), new Promise(r => setTimeout(r, 1500))]);
+    await document.fonts.load('11px Jost').catch(() => {});
+  } catch (e) { /* fonts not ready: still drop */ }
+  const header = document.querySelector('header'), t1 = header.querySelector('.t1'), slot = header.querySelector('.slot');
+  const h = header.getBoundingClientRect(), a = t1.getBoundingClientRect(), z = slot.getBoundingClientRect();
+  const from = getComputedStyle(t1), to = getComputedStyle(slot);
+  const fly = document.createElement('span');
+  fly.className = 'flyer';
+  fly.textContent = 'T';
+  fly.style.font = from.font;
+  fly.style.letterSpacing = from.letterSpacing;
+  fly.style.lineHeight = 'normal';                 // so its box matches the letter's box exactly
+  fly.style.left = (a.left - h.left) + 'px';
+  fly.style.top = (a.top - h.top) + 'px';
+  header.appendChild(fly);
+  const f = fly.getBoundingClientRect();           // nudge onto the real letter, pixel for pixel
+  fly.style.left = (a.left - h.left + (a.left - f.left)) + 'px';
+  fly.style.top = (a.top - h.top + (a.top - f.top) + (a.height - f.height) / 2) + 'px';
+  root.classList.remove('tdrop');                  // the T now lives only on the flying copy
+  slot.style.visibility = 'hidden';
+  t1.style.visibility = 'hidden';
+  const dx = z.left - a.left, dy = z.top - a.top;
+  const k = parseFloat(to.fontSize) / parseFloat(from.fontSize);   // the T shrinks to the tagline size
+  const anim = fly.animate([
+    { transform: 'translate(0,0) rotate(0) scale(1)' },
+    { transform: 'translate(2px,1px) rotate(24deg) scale(1)', offset: 0.25 },
+    { transform: `translate(${dx * 0.7}px,${dy * 0.75}px) rotate(-10deg) scale(${(1 + k) / 2})`, offset: 0.65 },
+    { transform: `translate(${dx}px,${dy + 1}px) rotate(4deg) scale(${k})`, offset: 0.85 },
+    { transform: `translate(${dx}px,${dy}px) rotate(0) scale(${k})` }
+  ], { duration: 1100, delay: 600, easing: 'cubic-bezier(.45,0,.6,1)', fill: 'forwards' });
+  const land = () => { slot.style.visibility = ''; t1.style.visibility = ''; fly.remove(); };
+  anim.onfinish = land;
+  anim.oncancel = land;
+}
+
 async function start() {
   await loadState();
   applyTheme();
   window.addEventListener('hashchange', route);
   if (!handleShare()) route();
+  dropT();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
