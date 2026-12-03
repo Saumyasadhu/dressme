@@ -124,8 +124,12 @@ document.addEventListener('click', async e => {
 
 // The wordmark first reads GARMENT. Once per app start, the T tips off and drops
 // into the empty space at the end of INTENT. Skipped if the phone asks for less motion.
+let dropping = false;
 async function dropT() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const pref = S.me.logoMotion || 'auto';   // auto = follow the phone, on = always, off = never
+  if (pref === 'off' || dropping) return;
+  if (pref === 'auto' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  dropping = true;
   const root = document.documentElement;
   root.classList.add('tdrop');
   try {
@@ -158,8 +162,8 @@ async function dropT() {
     { transform: `translate(${dx * 0.7}px,${dy * 0.75}px) rotate(-10deg) scale(${(1 + k) / 2})`, offset: 0.65 },
     { transform: `translate(${dx}px,${dy + 1}px) rotate(4deg) scale(${k})`, offset: 0.85 },
     { transform: `translate(${dx}px,${dy}px) rotate(0) scale(${k})` }
-  ], { duration: 1100, delay: 600, easing: 'cubic-bezier(.45,0,.6,1)', fill: 'forwards' });
-  const land = () => { slot.style.visibility = ''; t1.style.visibility = ''; fly.remove(); };
+  ], { duration: 1100, delay: 700, easing: 'cubic-bezier(.45,0,.6,1)', fill: 'forwards' });
+  const land = () => { slot.style.visibility = ''; t1.style.visibility = ''; fly.remove(); dropping = false; };
   anim.onfinish = land;
   anim.oncancel = land;
 }
@@ -169,7 +173,16 @@ async function start() {
   applyTheme();
   window.addEventListener('hashchange', route);
   if (!handleShare()) route();
-  dropT();
+  // Wait until the app is really on screen (after the splash), then drop the T.
+  requestAnimationFrame(() => setTimeout(dropT, 300));
+  // Coming back to the app after a while counts as opening it again.
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 5 * 60 * 1000) setTimeout(dropT, 300);
+  });
+  // Tapping the wordmark plays it again.
+  document.querySelector('.brand').addEventListener('click', () => setTimeout(dropT, 50));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 

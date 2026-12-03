@@ -25,6 +25,7 @@ function renderSettings() {
       <label>Colours <select id="themeName">${options(Object.entries(THEMES).map(([k, v]) => [k, v.name + (k === 'season' ? ' (' + SEASONS[S.me.season].name + ')' : '')]), th.name || 'season')}</select></label>
       <div class="swatches" style="margin-top:8px">${[cur.pri, cur.acc, cur.band, cur.hi].map(c => `<span class="sw" style="background:${c}"></span>`).join('')}</div>
       <label>Light or dark <select id="themeMode">${options([['auto', 'Match my phone'], ['light', 'Always light'], ['dark', 'Always dark']], th.mode || 'auto')}</select></label>
+      <label>Logo animation <select id="logoMotion">${options([['auto', 'Follow my phone\'s animation setting'], ['on', 'Always play'], ['off', 'Never play']], S.me.logoMotion || 'auto')}</select></label>
       <div class="row"><label>Button colour (optional) <input type="color" id="themeAccent" value="${esc(th.accent || cur.pri)}"></label>
       ${th.accent ? '<button class="btn small" id="resetAccent">Use the palette colour</button>' : ''}</div>
     </div>
@@ -107,6 +108,7 @@ function onSettingsChange(e) {
     S.me.theme = Object.assign({}, S.me.theme, { [key]: el.value });
     save(); applyTheme(); renderSettings(); return true;
   }
+  if (el.id === 'logoMotion') { S.me.logoMotion = el.value; save(); if (el.value !== 'off') dropT(); return true; }
   if (el.id === 'followMe') { S.me.followMe = el.checked; save(); if (el.checked) { hereTried = 0; updateHere(); } return true; }
   if (el.id === 'cold') { S.me.cold = el.value; save(); return true; }
   if (el.id === 'home') { S.me.homeId = el.value; save(); return true; }
